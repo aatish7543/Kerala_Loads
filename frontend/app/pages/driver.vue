@@ -49,10 +49,10 @@ const deliver = (id: number, leg: string) => run(async () => {
       <label>Destination<select v-model="destination"><option value="">Best for me</option><option v-for="t in towns" :key="t.id" :value="t.id">{{ t.name }}</option></select></label>
       <button class="quiet" :disabled="busy" @click="find">Refresh</button>
       <p v-if="busy" class="mut">Working…</p>
-      <p v-else-if="!suggestion?.found" class="mut">No loads fit your truck. Try another destination.</p>
+      <p v-else-if="!suggestion?.found" class="mut">No profitable trip right now. Try another destination or check again later.</p>
       <template v-else>
-        <div class="big" :class="{ bad: suggestion.trip.profit < 0 }">{{ rupees(suggestion.trip.profit) }}</div>
-        <p class="mut">Estimated {{ suggestion.trip.profit < 0 ? 'loss' : 'profit' }}, nights: {{ suggestion.trip.nights }}</p>
+        <div class="big">{{ rupees(suggestion.trip.profit) }}</div>
+        <p class="mut">Estimated profit, nights: {{ suggestion.trip.nights }}</p>
         <div v-for="k in ['out', 'back']" :key="k" class="leg" :class="k">
           <h3>{{ k === 'out' ? 'Going' : 'Return' }}</h3>
           <p>{{ suggestion.trip[k].path.map(town).join(', ') }}</p>
@@ -60,7 +60,7 @@ const deliver = (id: number, leg: string) => run(async () => {
           <p v-if="!suggestion.trip[k].loads.length" class="bad">Empty leg</p>
           <p v-for="l in suggestion.trip[k].loads" :key="l.id" class="mut">{{ l.tonnes }} t, {{ town(l.from) }} to {{ town(l.to) }}, {{ rupees(l.price) }}</p>
         </div>
-        <button :disabled="busy || active" @click="accept">{{ suggestion.trip.profit < 0 ? 'Accept at a loss' : 'Accept trip' }}</button>
+        <button :disabled="busy || active" @click="accept">Accept trip</button>
         <p v-if="active" class="mut">Finish your current trip before accepting another.</p>
       </template>
     </section>

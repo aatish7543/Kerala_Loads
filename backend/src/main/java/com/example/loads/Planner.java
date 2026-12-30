@@ -158,7 +158,7 @@ public final class Planner {
     public Optional<Trip> best(String home, Collection<String> towns, List<Load> open, double capacity, String body) {
         return towns.stream().filter(t -> !t.equals(home))
                 .flatMap(t -> trips(home, t, open, capacity, body).stream().limit(1))
-                .filter(t -> !t.loads().isEmpty())
+                .filter(t -> !t.loads().isEmpty() && t.profit() > 0)
                 .max(Comparator.comparingDouble(Trip::profit));
     }
 }

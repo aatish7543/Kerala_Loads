@@ -120,12 +120,12 @@ curl "$B/driver/suggestion?destination=EKM" -H "Authorization: Bearer $DRIVER"
   "trip": {
     "destination": "EKM",
     "out": { "path": ["TVM","EKM"], "km": 200, "minutes": 300.0, "net": -1700.0,
-      "loads": [ { "id": 1, "from": "TVM", "to": "EKM", "tonnes": 5.0, "price": 5000, "body": "dry", "flag": "F" } ] },
+      "loads": [ { "id": 1, "from": "TVM", "to": "EKM", "tonnes": 5.0, "price": 9000, "body": "dry", "flag": "F" } ] },
     "back": { "path": ["EKM","TVM"], "km": 200, "minutes": 300.0, "net": -700.0,
-      "loads": [ { "id": 2, "from": "EKM", "to": "TVM", "tonnes": 6.0, "price": 6000, "body": "dry", "flag": "F" } ] },
-    "nights": 0, "profit": -2400.0 } }
+      "loads": [ { "id": 2, "from": "EKM", "to": "TVM", "tonnes": 6.0, "price": 9000, "body": "dry", "flag": "F" } ] },
+    "nights": 0, "profit": 4600.0 } }
 ```
-Nothing suitable: `{ "found": false }`. `profit` can be negative, so show it as a loss.
+Nothing profitable: `{ "found": false }`. Loss-making trips are never suggested or accepted.
 
 ### Accept: `POST /driver/trips` → 201
 Send the load IDs exactly as suggested. On 409, fetch the suggestion again.
@@ -141,12 +141,12 @@ curl $B/driver/trips -H "Authorization: Bearer $DRIVER" -H 'Content-Type: applic
 curl $B/driver/trips -H "Authorization: Bearer $DRIVER"
 ```
 ```json
-[ { "id": 1, "driver_id": 3, "truck_id": 1, "destination_town_id": "EKM", "est_profit": -2400,
+[ { "id": 1, "driver_id": 3, "truck_id": 1, "destination_town_id": "EKM", "est_profit": 4600,
     "status": "GOING", "driver_name": "Ravi",
     "loads": [
-      { "leg": "OUT", "id": 1, "from_town_id": "TVM", "to_town_id": "EKM", "tonnes": 5.00, "price": 5000,
+      { "leg": "OUT", "id": 1, "from_town_id": "TVM", "to_town_id": "EKM", "tonnes": 5.00, "price": 9000,
         "status": "ASSIGNED", "cargo": "Packaged food (FMCG)", "customer": "Anu Foods" },
-      { "leg": "BACK", "id": 2, "from_town_id": "EKM", "to_town_id": "TVM", "tonnes": 6.00, "price": 6000,
+      { "leg": "BACK", "id": 2, "from_town_id": "EKM", "to_town_id": "TVM", "tonnes": 6.00, "price": 9000,
         "status": "ASSIGNED", "cargo": "Rice and grains", "customer": "Anu Foods" } ] } ]
 ```
 ### Deliver a leg → 200, empty body
@@ -178,7 +178,7 @@ curl -X POST $B/dispatcher/club -H "Authorization: Bearer $ADMIN"
 { "tripsCreated": 0 }
 ```
 ### Set a rate: `PUT /dispatcher/rates/{small|medium|large}` → 200, empty body
-small is up to 3 t, medium up to 9 t, large above that. Defaults (rate per tonne-km, minimum): 8 / 1200, 5 / 2500, 3.5 / 5000.
+small is up to 3 t, medium up to 9 t, large above that. Defaults (rate per tonne-km, minimum): 9.5 / 1200, 5 / 2500, 3.5 / 5000.
 ```bash
 curl -i -X PUT $B/dispatcher/rates/medium -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json' \
   -d '{"ratePerTkm":5.5,"minimum":2500}'
