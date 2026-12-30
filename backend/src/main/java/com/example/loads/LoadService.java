@@ -132,7 +132,7 @@ public class LoadService {
         if (destination.equals(t.homeTownId()) || !townIds().contains(destination))
             throw error(HttpStatus.BAD_REQUEST, "Invalid destination");
         var trip = planner().trips(t.homeTownId(), destination, openLoads(), t.capacityT(), t.bodyType()).stream()
-                .filter(p -> !p.loads().isEmpty() && ids(p.out()).equals(out) && ids(p.back()).equals(back))
+                .filter(p -> !p.loads().isEmpty() && p.profit() > 0 && ids(p.out()).equals(out) && ids(p.back()).equals(back))
                 .findFirst()
                 .orElseThrow(() -> error(HttpStatus.CONFLICT, "Suggestion is out of date, fetch it again"));
         return save(t, trip);

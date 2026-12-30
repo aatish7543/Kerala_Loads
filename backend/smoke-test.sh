@@ -21,8 +21,8 @@ C=$(login c$N); D=$(login d$N)
 check "me without token"   401 "$(call GET /me)"
 check "me with token"      200 "$(call GET /me "$C")"
 check "wrong role"         403 "$(call GET /driver/trips "$C")"
-check "post going load"    201 "$(call POST /customer/loads "$C" '{"from":"TVM","to":"EKM","cargoTypeId":3,"tonnes":5}')"
-check "post return load"   201 "$(call POST /customer/loads "$C" '{"from":"EKM","to":"TVM","cargoTypeId":1,"tonnes":6}')"
+check "post going load"    201 "$(call POST /customer/loads "$C" '{"from":"TVM","to":"EKM","cargoTypeId":3,"tonnes":5,"price":9000}')"
+check "post return load"   201 "$(call POST /customer/loads "$C" '{"from":"EKM","to":"TVM","cargoTypeId":1,"tonnes":6,"price":9000}')"
 BODY=$(get '/driver/suggestion?destination=EKM' "$D" |
   jq -c '{destination:"EKM",outLoadIds:[.trip.out.loads[].id],backLoadIds:[.trip.back.loads[].id]}')
 check "accept trip"        201 "$(call POST /driver/trips "$D" "$BODY")"

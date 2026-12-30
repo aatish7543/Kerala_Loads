@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+- Loss-making trips are no longer suggested or accepted.
+- Default rate for loads up to 3 t raised from 8 to 9.5 per tonne-km (new quotes only).
+- Amounts show as whole rupees.
+
 ## 0.5.0
 - Loads, trips and dispatcher API, with customer, driver and dispatcher screens.
 - Database upgraded in place (V3, V4); existing accounts are kept and need to log in again.

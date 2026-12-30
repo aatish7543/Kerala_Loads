@@ -1,4 +1,7 @@
-export const rupees = (v: number) => (v < 0 ? '−₹' : '₹') + Math.abs(v).toLocaleString('en-IN')
+export const rupees = (v: number) => {
+  const n = Math.round(v)
+  return (n < 0 ? '−₹' : '₹') + Math.abs(n).toLocaleString('en-IN')
+}
 
 export const TOWNS: Record<string, string> = {
   KSD: 'Kasaragod', KNR: 'Kannur', WYD: 'Kalpetta (Wayanad)', KKD: 'Kozhikode', MLP: 'Malappuram',
