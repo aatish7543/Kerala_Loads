@@ -17,6 +17,7 @@ Vercel > Add New > Project > import this GitHub repository. Leave Root Directory
 | `DB_USERNAME` | database user |
 | `DB_PASSWORD` | database password |
 | `JWT_SECRET` | output of `openssl rand -base64 48` |
+| `DISPATCHER_PASSWORD` | at least 8 characters; creates the `dispatch` account on first start |
 
 Do not set `PORT` or `NUXT_BACKEND_URL`. Use a separate database for Preview deployments.
 

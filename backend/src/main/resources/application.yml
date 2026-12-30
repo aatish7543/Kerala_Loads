@@ -11,6 +11,9 @@ spring:
     open-in-view: false
 
 app:
+  # Set to create the "dispatch" account at startup.
+  dispatcher:
+    password: ${DISPATCHER_PASSWORD:}
   jwt:
     # Required. At least 32 bytes. Generate with: openssl rand -base64 48
     secret: ${JWT_SECRET}

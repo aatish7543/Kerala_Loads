@@ -38,8 +38,12 @@ public class AuthController {
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public void register(@Valid @RequestBody AuthDtos.RegisterRequest request) {
-        User user = new User(normalize(request.username()),
-                passwordEncoder.encode(request.password()), "USER");
+        String username = normalize(request.username());
+        if (username.equals("dispatch")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already taken");
+        }
+        String role = request.role() == null ? "CUSTOMER" : request.role();
+        User user = new User(username, passwordEncoder.encode(request.password()), role);
         try {
             users.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {

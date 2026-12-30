@@ -21,8 +21,8 @@ export function useAuth() {
     await fetchUser()
   }
 
-  async function register(username: string, password: string) {
-    await $fetch('/api/auth/register', { method: 'POST', body: { username, password } })
+  async function register(username: string, password: string, role: string) {
+    await $fetch('/api/auth/register', { method: 'POST', body: { username, password, role } })
   }
 
   async function logout() {

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.0
+- Customer, truck driver and dispatcher roles.
+
 ## 0.3.0
 - Vercel deployment (frontend and private backend service), CI and documentation.
 
