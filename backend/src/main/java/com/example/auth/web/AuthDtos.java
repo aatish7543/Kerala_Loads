@@ -12,7 +12,9 @@ public final class AuthDtos {
     public record RegisterRequest(
             @NotBlank @Size(min = 3, max = 50) @Pattern(regexp = "[A-Za-z0-9._-]+") String username,
             // BCrypt accepts at most 72 bytes; printable ASCII keeps one character to one byte.
-            @NotBlank @Size(min = 8, max = 72) @Pattern(regexp = "[ -~]+") String password) {
+            @NotBlank @Size(min = 8, max = 72) @Pattern(regexp = "[ -~]+") String password,
+            // Optional; dispatchers cannot sign themselves up.
+            @Pattern(regexp = "CUSTOMER|DRIVER") String role) {
     }
 
     public record LoginRequest(

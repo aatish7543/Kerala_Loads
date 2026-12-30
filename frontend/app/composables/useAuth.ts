@@ -21,13 +21,16 @@ export function useAuth() {
     await fetchUser()
   }
 
-  async function register(username: string, password: string) {
-    await $fetch('/api/auth/register', { method: 'POST', body: { username, password } })
+  // Registration goes through the proxy; no token is involved.
+  async function register(details: Record<string, unknown>) {
+    await $fetch('/api/backend/auth/register', { method: 'POST', body: details })
   }
 
   async function logout() {
     await $fetch('/api/auth/logout', { method: 'POST' })
     user.value = null
+    // Drop cached page data so the next person to log in never sees it.
+    clearNuxtData()
   }
 
   return { user, fetchUser, login, register, logout }
