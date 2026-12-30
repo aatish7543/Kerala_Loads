@@ -27,8 +27,18 @@ BODY=$(get '/driver/suggestion?destination=EKM' "$D" |
   jq -c '{destination:"EKM",outLoadIds:[.trip.out.loads[].id],backLoadIds:[.trip.back.loads[].id]}')
 check "accept trip"        201 "$(call POST /driver/trips "$D" "$BODY")"
 T=$(get /driver/trips "$D" | jq '.[0].id')
+# A small extra return load can be added to the trip already under way
+check "post extra load"    201 "$(call POST /customer/loads "$C" '{"from":"EKM","to":"TVM","cargoTypeId":1,"tonnes":2,"price":5000}')"
+H=$(get /driver/homeward "$D")
+check "more loads found"   true "$(echo "$H" | jq .found)"
+check "add return load"    201 "$(call POST /driver/homeward "$D" "$(echo "$H" | jq -c '{tripId,loadIds:[.leg.loads[].id]}')")"
 check "deliver going leg"  200 "$(call POST /driver/trips/$T/deliver "$D" '{"leg":"OUT"}')"
 check "deliver return leg" 200 "$(call POST /driver/trips/$T/deliver "$D" '{"leg":"BACK"}')"
+# Away from home with no trip: a return-only trip, even at a loss
+check "post away load"     201 "$(call POST /customer/loads "$C" '{"from":"EKM","to":"TVM","cargoTypeId":1,"tonnes":2,"price":3000}')"
+H=$(get '/driver/homeward?from=EKM' "$D")
+check "way home found"     true "$(echo "$H" | jq .found)"
+check "take way home"      201 "$(call POST /driver/homeward "$D" "$(echo "$H" | jq -c '{from,loadIds:[.leg.loads[].id]}')")"
 if [ -n "${DISPATCHER_PASSWORD:-}" ]; then
   A=$(login dispatch "$DISPATCHER_PASSWORD")
   check "dispatcher loads"  200 "$(call GET /dispatcher/loads "$A")"

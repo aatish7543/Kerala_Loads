@@ -16,7 +16,24 @@ async function load() {
   const s = await api('/driver/suggestion', { query: to ? { destination: to } : {} })
   if (to === destination.value) suggestion.value = s
 }
-const find = () => run(load)
+const away = ref('')
+const home = ref<any>(null)
+async function loadHome() {
+  home.value = null
+  const from = away.value
+  if (!truck.value?.found || (!active.value && !from)) return
+  const r = await api('/driver/homeward', { query: active.value ? {} : { from } })
+  if (from === away.value) home.value = r
+}
+const find = () => run(async () => { await load(); await loadHome() })
+watch(away, () => run(loadHome))
+const takeHome = () => run(async () => {
+  const h = home.value
+  try {
+    await api('/driver/homeward', { method: 'POST', body: { from: h.from, tripId: h.tripId, loadIds: h.leg.loads.map((l: any) => l.id) } })
+  } catch (e) { await loadHome(); throw e }
+  away.value = ''; await refresh(); await loadHome()
+}, 'Return loads added')
 watch(destination, find)
 onMounted(find)
 const saveTruck = () => run(async () => {
@@ -28,10 +45,10 @@ const accept = () => run(async () => {
     await api('/driver/trips', { method: 'POST', body: { destination: t.destination,
       outLoadIds: t.out.loads.map((l: any) => l.id), backLoadIds: t.back.loads.map((l: any) => l.id) } })
   } catch (e) { await load(); throw e }
-  await refresh()
+  await refresh(); await loadHome()
 }, 'Trip accepted')
 const deliver = (id: number, leg: string) => run(async () => {
-  await api(`/driver/trips/${id}/deliver`, { method: 'POST', body: { leg } }); await refresh(); await load()
+  await api(`/driver/trips/${id}/deliver`, { method: 'POST', body: { leg } }); await refresh(); await load(); await loadHome()
 }, 'Leg delivered')
 </script>
 <template>
@@ -62,6 +79,20 @@ const deliver = (id: number, leg: string) => run(async () => {
         </div>
         <button :disabled="busy || active" @click="accept">Accept trip</button>
         <p v-if="active" class="mut">Finish your current trip before accepting another.</p>
+      </template>
+    </section>
+    <section class="panel">
+      <h2>{{ active ? 'More loads for the way home' : 'Away from home?' }}</h2>
+      <label v-if="!active">Where is your truck?<select v-model="away"><option value="">Choose a town</option><option v-for="t in towns" :key="t.id" :value="t.id">{{ t.name }}</option></select></label>
+      <button class="quiet" :disabled="busy" @click="find">Refresh</button>
+      <p v-if="(active || away) && !busy && home && !home.found" class="mut">No load beats your current way home.</p>
+      <template v-if="home?.found">
+        <div class="big">+{{ rupees(home.extra) }}</div>
+        <p class="mut">Better than without these loads. Return leg after running costs: {{ rupees(home.profit) }}</p>
+        <p>{{ home.leg.path.map(town).join(', ') }}</p>
+        <p class="mut">{{ home.leg.km }} km, {{ Math.round(home.leg.minutes / 60) }} h</p>
+        <p v-for="l in home.leg.loads" :key="l.id" class="mut">{{ home.newLoadIds.includes(l.id) ? 'New: ' : '' }}{{ l.tonnes }} t, {{ town(l.from) }} to {{ town(l.to) }}, {{ rupees(l.price) }}</p>
+        <button :disabled="busy" @click="takeHome">Take these loads</button>
       </template>
     </section>
     <section class="panel"><h2>My trips</h2><TripList :trips="trips" :busy="busy" can-deliver @deliver="deliver" /></section>

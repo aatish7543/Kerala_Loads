@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+- Drivers can add return loads to a trip that is under way, over any route up to twice the shortest.
+- Drivers away from home without a trip can take return loads, even at a loss, if that beats driving back empty.
+
 ## 0.5.1
 - Loss-making trips are no longer suggested or accepted.
 - Default rate for loads up to 3 t raised from 8 to 9.5 per tonne-km (new quotes only).

@@ -177,6 +177,11 @@ curl -X POST $B/dispatcher/club -H "Authorization: Bearer $ADMIN"
 ```json
 { "tripsCreated": 0 }
 ```
+### Loads for the way home: `GET /driver/homeward?from=EKM`, `POST /driver/homeward`
+Omit `from` during a trip. `extra` is the gain over taking no new load; `profit` (return leg after running costs) can be negative.
+`{ "found": true, "from": "EKM", "tripId": null, "leg": {...}, "newLoadIds": [3], "extra": 3000.0, "profit": -3000.0 }` or `{ "found": false }`.
+To accept, post `{ "from": "EKM", "tripId": null, "loadIds": [3] }` with every id in `leg.loads` → 201 `{ "tripId": 4 }`, or 409 if out of date.
+
 ### Set a rate: `PUT /dispatcher/rates/{small|medium|large}` → 200, empty body
 small is up to 3 t, medium up to 9 t, large above that. Defaults (rate per tonne-km, minimum): 9.5 / 1200, 5 / 2500, 3.5 / 5000.
 ```bash

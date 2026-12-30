@@ -183,6 +183,79 @@ public class LoadService {
                 .params(tripId, leg).update();
     }
 
+    // ---- way home ----
+
+    private record Active(long id, String destination) {}
+    private record Plan(Truck truck, Active trip, String from, List<Planner.Load> carried, Optional<Planner.Homeward> result) {}
+
+    private List<Planner.Load> tripLoads(long trip, String leg) {
+        return db.sql("""
+                SELECT l.id, l.from_town_id AS "from", l.to_town_id AS "to", l.tonnes, l.price,
+                       c.body_type AS body, c.food_flag AS flag
+                FROM trip_loads x JOIN loads l ON l.id = x.load_id JOIN cargo_types c ON c.id = l.cargo_type_id
+                WHERE x.trip_id = ? AND x.leg = ? AND x.released_at IS NULL ORDER BY l.id""")
+                .params(trip, leg).query(Planner.Load.class).list();
+    }
+
+    /** On a trip the truck comes back from its destination; otherwise the driver says where it is. */
+    private Plan plan(long driver, String from, boolean lock) {
+        var t = truck(driver);
+        var trip = db.sql("SELECT id, destination_town_id AS destination FROM trips WHERE driver_id = ? AND status <> 'COMPLETED'"
+                        + (lock ? " FOR UPDATE" : ""))
+                .param(driver).query(Active.class).optional().orElse(null);
+        if (trip != null) from = trip.destination();
+        if (from == null || from.equals(t.homeTownId()) || !townIds().contains(from))
+            throw error(HttpStatus.BAD_REQUEST, "Choose the town your truck is in, away from home");
+        var planner = planner();
+        List<Planner.Load> carried = trip == null ? List.of() : tripLoads(trip.id(), "BACK");
+        var sent = trip == null ? List.<Planner.Load>of() : tripLoads(trip.id(), "OUT");
+        // A return-only trip has no outbound loads and no outbound drive to count.
+        double outMinutes = sent.isEmpty() ? 0 : planner.minutes(t.homeTownId(), from, sent);
+        return new Plan(t, trip, from, carried, planner.homeward(from, t.homeTownId(), openLoads(), carried,
+                outMinutes, t.capacityT(), t.bodyType()));
+    }
+
+    public Map<String, Object> homeward(long driver, String from) {
+        var p = plan(driver, from, false);
+        if (p.result().isEmpty()) return Map.of("found", false);
+        var r = p.result().get();
+        var out = new HashMap<String, Object>();
+        out.put("found", true);
+        out.put("from", p.from());
+        out.put("tripId", p.trip() == null ? null : p.trip().id());
+        out.put("leg", r.back());
+        out.put("newLoadIds", r.back().loads().stream().map(Planner.Load::id).filter(i -> !p.carried().stream().map(Planner.Load::id).toList().contains(i)).toList());
+        out.put("extra", r.extra());
+        out.put("profit", r.profit());
+        return out;
+    }
+
+    /** Adds return loads to the current trip, or starts a return-only trip. */
+    @Transactional
+    public long takeHomeward(long driver, String from, Long tripId, Set<Long> loadIds) {
+        var p = plan(driver, from, true);
+        Long current = p.trip() == null ? null : p.trip().id();
+        if (!Objects.equals(current, tripId) || p.result().isEmpty() || !ids(p.result().get().back()).equals(loadIds))
+            throw error(HttpStatus.CONFLICT, "Suggestion is out of date, fetch it again");
+        var r = p.result().get();
+        var had = p.carried().stream().map(Planner.Load::id).collect(Collectors.toSet());
+        var added = loadIds.stream().filter(i -> !had.contains(i)).toList();
+        long id;
+        if (p.trip() == null) {
+            id = db.sql("INSERT INTO trips (driver_id, truck_id, destination_town_id, est_profit, status) VALUES (?,?,?,?,'RETURNING') RETURNING id")
+                    .params(driver, p.truck().id(), p.from(), Math.round(r.profit())).query(Long.class).single();
+        } else {
+            id = p.trip().id();
+            db.sql("UPDATE trips SET est_profit = est_profit + ? WHERE id = ?").params(Math.round(r.extra()), id).update();
+        }
+        int taken = db.sql("UPDATE loads SET status = 'ASSIGNED' WHERE id IN (:ids) AND status = 'OPEN'")
+                .param("ids", added).update();
+        if (taken != added.size()) throw error(HttpStatus.CONFLICT, "A load was just taken, fetch a new suggestion");
+        for (long load : added)
+            db.sql("INSERT INTO trip_loads (trip_id, load_id, leg) VALUES (?,?,'BACK')").params(id, load).update();
+        return id;
+    }
+
     // ---- dispatcher ----
 
     /** Repeatedly gives the most profitable trip to a free truck. Greedy, so not always optimal. */
