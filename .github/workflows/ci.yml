@@ -20,6 +20,7 @@ jobs:
         working-directory: backend
         env:
           JWT_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
+          DISPATCHER_PASSWORD: ci-only-password
         run: |
           java -jar target/*.jar > app.log 2>&1 &
           for i in $(seq 60); do curl -sf localhost:8080/v3/api-docs >/dev/null && break; sleep 2; done

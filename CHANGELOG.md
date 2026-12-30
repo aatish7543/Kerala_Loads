@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+- Loads, trips and dispatcher API, with customer, driver and dispatcher screens.
+- Database upgraded in place (V3, V4); existing accounts are kept and need to log in again.
+
 ## 0.4.0
 - Customer, truck driver and dispatcher roles.
 

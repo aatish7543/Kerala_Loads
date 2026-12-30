@@ -24,7 +24,7 @@ async function onSubmit() {
 </script>
 
 <template>
-  <form class="card" method="post" @submit.prevent="onSubmit">
+  <form class="panel narrow" method="post" @submit.prevent="onSubmit">
     <h1>Log in</h1>
     <p v-if="route.query.registered" class="ok">Account created. Please log in.</p>
     <label>Username
@@ -35,6 +35,7 @@ async function onSubmit() {
     </label>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <button :disabled="!ready || busy">{{ busy ? 'Logging in…' : 'Log in' }}</button>
-    <NuxtLink to="/register">Create an account</NuxtLink>
+    <p><NuxtLink to="/register">Create an account</NuxtLink></p>
+    <p><a href="/planner.html">Try the planner demo</a> <small>(sample data, saved only on this device)</small></p>
   </form>
 </template>
