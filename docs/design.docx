@@ -1,0 +1,127 @@
+# Kerala return loads design doc
+
+Dec 30, 2026 · @Aatish
+
+## Problem
+
+Trucks that deliver into inbound-heavy places may return empty. This project pools loads from several customers to fill both legs of a round trip.
+
+The demand model shows 13 of 16 districts and gateways receiving more tonnage than they send. These are estimates, not bookings, and they do not measure empty running.
+
+| Place (tonnes per day, modelled) | Out | In |
+| --- | --- | --- |
+| Thrissur | 539 | 10,436 |
+| Malappuram | 420 | 9,321 |
+| Alappuzha | 483 | 6,700 |
+
+## Users
+
+| User | Needs | Current app |
+| --- | --- | --- |
+| Customer | Post a load and see its price and status | Post, reprice, cancel |
+| Truck driver | A profitable round trip that fits the truck | Suggested trips, mark legs delivered |
+| Dispatcher | Assign free trucks and set rates | Club all loads, edit rates |
+
+These needs are assumptions. No customers or drivers have been interviewed yet.
+
+## Success measure
+
+**Empty return distance share** = return-leg kilometres with no load on board ÷ all return-leg kilometres.
+
+- **Baseline:** simulate each truck taking a single customer’s loads, with no pooling.
+
+- **Compare:** run the same sample loads and trucks through pooled matching.
+
+- **Guardrails:** no capacity breach, no wrong truck type, no load assigned twice.
+
+- **Also report:** truck fill and estimated profit per trip.
+
+The target will be set after the first baseline run.
+
+## Scope
+
+The first version proves one flow end to end: a customer posts a load, a driver accepts a pooled trip, and delivery is confirmed. It includes login, roles and a shared database.
+
+**Not building in the first version**
+
+- Online payments or invoicing
+
+- Live GPS tracking and real map routing
+
+- Native mobile apps
+
+- Price prediction or other machine learning
+
+- Loads that cross into Tamil Nadu or Karnataka
+
+- Tanker, container, open and insulated truck types
+
+- Microservices, Kafka or Kubernetes
+
+## Architecture
+
+This is the proposed design; today the app runs entirely in the browser and stores data on one device.
+
+Pricing and matching move to the server, so users cannot alter them and all devices see the same loads.
+
+## Data model
+
+A load belongs to one customer and joins at most one active trip; a trip belongs to one driver and truck.
+
+| Table | Key fields | Rules |
+| --- | --- | --- |
+| users | id, role, name, phone, home_town_id | Phone is unique |
+| trucks | id, driver_id, body_type, capacity_t | Capacity above zero |
+| towns | id, name, lat, lon |  |
+| road_segments | from_town_id, to_town_id, km, minutes, ghat | One row per direction |
+| cargo_types | id, name, body_type, temperature, rate_factor, food_flag |  |
+| rate_bands | id, max_tonnes, rate_per_tkm, minimum |  |
+| loads | id, customer_id, from_town_id, to_town_id, cargo_type_id, tonnes, price, status | Status: Open, Assigned, Delivered, Cancelled |
+| trips | id, driver_id, truck_id, destination_town_id, est_profit, status | One active trip per driver |
+| trip_loads | trip_id, load_id, leg, released_at | Unique load_id while not released |
+| settings | key, value | Fuel cost, hourly cost, detour limit |
+
+## Decisions
+
+| Decision | Rejected option | Why | Revisit when |
+| --- | --- | --- | --- |
+| PostgreSQL | MongoDB | Data is strongly linked and accepting a trip needs a transaction | Unlikely for core data |
+| One server application | Microservices | One developer and one flow; fewer things to run | Parts need to scale or deploy separately |
+| JavaScript or TypeScript on the server | Python | The existing matching and pricing code can be reused | Matching needs an optimisation library |
+| No Redis at first | Redis from day one | No measured need for a cache or queue | Load tests show slow matching |
+| Keep the current matching as the first version | A full optimisation solver | It works and gives a benchmark | The simulation shows a large gap |
+| Road table with both directions | Straight-line distance | Times and distances differ by direction | Real map routing is added |
+| Cancel by status | Delete the row | Keeps history for disputes and analysis |  |
+
+**Double booking:** accepting a trip updates only loads still Open, inside one transaction. If any load is already taken, the whole accept is rolled back.
+
+**Known limit:** matching searches at most 16 loads per route, and Club all loads picks trucks greedily. Neither guarantees the best plan overall.
+
+## Data
+
+| Source | Contains | Limit |
+| --- | --- | --- |
+| Road sheet | 17 one-way distance and time records | 2 overwritten entries to verify; the app adds estimated roads |
+| Load data workbook | 420 flows, 61 load types | Modelled, not real bookings; approximate distances |
+
+## Risks
+
+- **Demand is wrong:** test few, normal and many loads, and state the assumptions with every result.
+
+- **Users want something different:** interview drivers and brokers as soon as any are reachable.
+
+- **Daily tonnage hides timing:** simulated pickup times decide how much pooling is possible.
+
+## Next steps
+
+- ☐ Turn modelled flows into sample loads of 0.5 to 10 tonnes
+
+- ☐ Run the no-pooling baseline and the current matching
+
+- ☐ Set the success target from the results
+
+- ☐ Build the database, login and accept-trip transaction
+
+- ☐ Test two drivers accepting the same load at once
+
+1 / 1
