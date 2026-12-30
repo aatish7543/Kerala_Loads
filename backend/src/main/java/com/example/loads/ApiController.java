@@ -21,6 +21,7 @@ public class ApiController {
                           @Min(1) @Max(10_000_000) Integer price) {}
     public record Price(@NotNull @Min(1) @Max(10_000_000) Integer price) {}
     public record Accept(@NotBlank String destination, @NotNull Set<Long> outLoadIds, @NotNull Set<Long> backLoadIds) {}
+    public record TakeHomeward(String from, Long tripId, @NotEmpty Set<Long> loadIds) {}
     public record Delivery(@NotNull @Pattern(regexp = "OUT|BACK") String leg) {}
     public record Rate(@NotNull @PositiveOrZero Double ratePerTkm, @NotNull @PositiveOrZero Integer minimum) {}
 
@@ -112,6 +113,18 @@ public class ApiController {
     @GetMapping("/driver/trips")
     public List<Map<String, Object>> myTrips(@AuthenticationPrincipal Jwt jwt) {
         return service.trips(id(jwt));
+    }
+
+    /** Loads for the way home. from is only needed when the driver has no active trip. */
+    @GetMapping("/driver/homeward")
+    public Map<String, Object> homeward(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String from) {
+        return service.homeward(id(jwt), from);
+    }
+
+    @PostMapping("/driver/homeward")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Long> takeHomeward(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody TakeHomeward r) {
+        return Map.of("tripId", service.takeHomeward(id(jwt), r.from(), r.tripId(), r.loadIds()));
     }
 
     @PostMapping("/driver/trips/{tripId}/deliver")

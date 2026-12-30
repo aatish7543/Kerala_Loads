@@ -15,6 +15,8 @@ public final class Planner {
             return all;
         }
     }
+    /** Way home. profit is after running costs, extra is the gain over taking no new load. */
+    public record Homeward(Leg back, double extra, double profit) {}
     private record Route(List<String> path, int km, double minutes) {}
     private record Slot(Load load, int i, int j) {}
 
@@ -60,11 +62,23 @@ public final class Planner {
 
     private List<Route> routes(String a, String b) {
         return cache.computeIfAbsent(a + ">" + b, key -> {
-            var left = distancesTo(b);
-            var found = new ArrayList<Route>();
-            if (left.containsKey(a)) search(a, b, new ArrayList<>(List.of(a)), 0, 0, left, left.get(a) * costs.detour(), found);
-            found.sort(Comparator.comparingInt(Route::km));
-            return found.stream().limit(25).toList();
+            return find(a, b, costs.detour()).stream().limit(25).toList();
+        });
+    }
+
+    /** Every route no longer than detour times the shortest, shortest first. */
+    private List<Route> find(String a, String b, double detour) {
+        var left = distancesTo(b);
+        var found = new ArrayList<Route>();
+        if (left.containsKey(a)) search(a, b, new ArrayList<>(List.of(a)), 0, 0, left, left.get(a) * detour, found);
+        found.sort(Comparator.comparingInt(Route::km));
+        return found;
+    }
+
+    private static boolean serves(Route route, List<Load> loads) {
+        return loads.stream().allMatch(l -> {
+            int i = route.path().indexOf(l.from());
+            return i >= 0 && route.path().indexOf(l.to()) > i;
         });
     }
 
@@ -87,7 +101,7 @@ public final class Planner {
     private static final class Best { long value; List<Slot> set = List.of(); }
 
     /** Highest-paying set that fits on every segment. Looks at the 16 best-paying candidates. */
-    private Leg match(Route route, List<Load> open, Set<Long> used, double capacity, String body) {
+    private Leg match(Route route, List<Load> open, Set<Long> used, List<Load> carried, double capacity, String body) {
         var candidates = new ArrayList<Slot>();
         for (Load l : open) {
             int i = route.path().indexOf(l.from()), j = route.path().indexOf(l.to());
@@ -98,8 +112,20 @@ public final class Planner {
         var top = candidates.subList(0, Math.min(16, candidates.size()));
         long[] rest = new long[top.size() + 1];
         for (int n = top.size() - 1; n >= 0; n--) rest[n] = rest[n + 1] + top.get(n).load().price();
+        // Loads already accepted stay on board whatever else is picked.
+        var chosen = new ArrayList<Slot>();
+        long[] weight = new long[route.path().size()];
+        long value = 0;
+        for (Load l : carried) {
+            var slot = new Slot(l, route.path().indexOf(l.from()), route.path().indexOf(l.to()));
+            for (int k = slot.i(); k < slot.j(); k++) weight[k] += Math.round(l.tonnes() * 1000);
+            chosen.add(slot);
+            value += l.price();
+        }
         var best = new Best();
-        pick(0, 0, new ArrayList<>(), top, rest, new long[route.path().size()], Math.round(capacity * 1000), best);
+        best.value = value;
+        best.set = List.copyOf(chosen);
+        pick(0, value, chosen, top, rest, weight, Math.round(capacity * 1000), best);
         double tripCost = route.km() * (costs.km() + switch (body) {
             case "frozen" -> 10;
             case "chilled", "pharma" -> 8;
@@ -136,7 +162,7 @@ public final class Planner {
     }
 
     private List<Leg> legs(String a, String b, List<Load> open, Set<Long> used, double capacity, String body) {
-        return routes(a, b).stream().limit(12).map(r -> match(r, open, used, capacity, body))
+        return routes(a, b).stream().limit(12).map(r -> match(r, open, used, List.of(), capacity, body))
                 .sorted(Comparator.comparingDouble(Leg::net).reversed()).limit(5).toList();
     }
 
@@ -153,6 +179,40 @@ public final class Planner {
         }
         result.sort(Comparator.comparingDouble(Trip::profit).reversed());
         return result;
+    }
+
+    private static int nights(double minutes) {
+        return Math.max(0, (int) Math.ceil(minutes / 600) - 1);
+    }
+
+    /** Driving time of the shortest route that serves these loads. */
+    public double minutes(String from, String to, List<Load> loads) {
+        return routes(from, to).stream().filter(r -> serves(r, loads)).findFirst().map(Route::minutes).orElse(0.0);
+    }
+
+    /**
+     * Best way home from where the truck is, over any route up to twice the shortest.
+     * Empty if no new load beats going back as things stand. The result may still be a loss,
+     * which is worthwhile when the truck has to come home anyway.
+     */
+    public Optional<Homeward> homeward(String from, String home, List<Load> open, List<Load> carried,
+                                       double outMinutes, double capacity, String body) {
+        var carriedIds = new HashSet<Long>();
+        carried.forEach(l -> carriedIds.add(l.id()));
+        Leg best = null;
+        double top = -Double.MAX_VALUE, baseline = -Double.MAX_VALUE;
+        for (Route r : find(from, home, 2.0)) {
+            if (!serves(r, carried)) continue;
+            double halt = (nights(outMinutes + r.minutes()) - nights(outMinutes)) * costs.halt();
+            baseline = Math.max(baseline, match(r, List.of(), carriedIds, carried, capacity, body).net() - halt);
+            var leg = match(r, open, carriedIds, carried, capacity, body);
+            if (leg.net() - halt > top) {
+                top = leg.net() - halt;
+                best = leg;
+            }
+        }
+        if (best == null || best.loads().size() == carried.size() || top - baseline < 1) return Optional.empty();
+        return Optional.of(new Homeward(best, top - baseline, top));
     }
 
     public Optional<Trip> best(String home, Collection<String> towns, List<Load> open, double capacity, String body) {
