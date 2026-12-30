@@ -1,0 +1,11 @@
+node_modules/
+.nuxt/
+.output/
+.data/
+target/
+.env
+.env.*
+!.env.example
+.vercel/
+.idea/
+*.iml
