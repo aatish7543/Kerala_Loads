@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/authdb}
+    username: ${DB_USERNAME:authuser}
+    password: ${DB_PASSWORD:authpass}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+app:
+  jwt:
+    # Required. At least 32 bytes. Generate with: openssl rand -base64 48
+    secret: ${JWT_SECRET}
+    expiration: 1h
+    issuer: jwt-auth
+
+server:
+  port: 8080
